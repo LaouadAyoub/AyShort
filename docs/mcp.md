@@ -1,8 +1,8 @@
-# AyShort MCP — first local checkpoint
+# AyShort MCP local guide
 
-Scope: specification v0.1 slices 0–1 only. Implemented: a local Streamable
-HTTP host and one temporary, harmless `server_info` tool. Link creation and
-statistics through MCP are planned, not implemented. No AI key is needed.
+The local Streamable HTTP host exposes one tool, `create_short_link`. It
+accepts an absolute HTTP or HTTPS URL, creates a link through the AyShort API,
+and returns its `code` and `shortUrl`. This is slice 2 of the specification.
 
 ## Phase 0 findings
 
@@ -42,16 +42,17 @@ No framework upgrade was needed. Sources:
 ```text
 src/Adapters/In/McpServer/
   AyShort.McpServer.csproj
+  AyShortApiClient.cs
   Program.cs
   appsettings.json
   Properties/launchSettings.json
-  Tools/ServerInfoTools.cs
+  Tools/LinkTools.cs
 scripts/Test-McpCheckpoint.ps1
 ```
 
 The separate ASP.NET Core process fits the inbound-adapter layout. It has no
 Core/database reference. `AddMcpServer().WithHttpTransport()` registers SDK
-lifecycle and dispatch; `WithTools<ServerInfoTools>()` registers the explicit
+lifecycle and dispatch. `WithTools<LinkTools>()` registers the explicit
 tool class; `MapMcp("/mcp")` maps the transport endpoint. Attributes describe
 the tool and let the SDK generate its JSON schema. Annotations are client hints,
 not authorization.
@@ -61,36 +62,46 @@ There is no session ID to persist in this checkpoint. The host binds to
 `127.0.0.1:5143`, with loopback host names allowed. Do not override this to a
 public binding for the demo.
 
-The next reviewed slice should add `AyShortApiClient.cs` as a small typed
-HttpClient plus `Tools/LinkTools.cs`, map `create_short_link` to `POST /links`,
-and remove `server_info`. Configure base address, timeout and cancellation then.
-After that, add `get_link_stats`, explicit response mapping and useful tool
-errors. No direct database calls or duplicated shortening logic are needed.
+`LinkTools` checks the URL scheme and calls `AyShortApiClient`. The client
+posts the URL as data to the configured API. The API owns code generation,
+validation, and persistence. The client maps the HTTP 201 response to the
+tool's structured result and passes the tool's cancellation token through to
+HTTP. The client makes one POST per call and disables redirect following. If
+the API times out or the connection breaks, the tool reports that creation
+could not be confirmed because the API may already have saved the link.
+
+`AyShortApi__BaseUrl` defaults to `http://localhost:5142`.
+`AyShortApi__TimeoutSeconds` defaults to `5`. Set these environment variables
+before starting the MCP host if your local API settings differ.
 
 ## Run and reproduce
 
-From the repository root, in PowerShell (.NET 10 SDK):
+Start PostgreSQL, Redis and the REST API using the [local setup in the README](../README.md#run-locally).
+Start the MCP host in a second terminal:
 
 ```powershell
 dotnet run --project src/Adapters/In/McpServer/AyShort.McpServer.csproj
 ```
 
-In a second terminal:
+In a third terminal, run the smoke test with PowerShell 7 on Windows:
 
 ```powershell
 ./scripts/Test-McpCheckpoint.ps1
 ```
 
-This is a raw HTTP protocol smoke test, not a general MCP client. It asserts
-initialization, exactly one tool, object input schema, read-only annotation,
-matching request IDs and successful invocation. It accepts JSON or a single
-SSE response. PostgreSQL and the API are not required for this temporary tool.
+The script checks discovery, creates a disposable link to `https://example.com/`,
+checks the HTTP 302 response without following it, and verifies that an FTP
+destination returns a tool error. To verify the unavailable API error, stop the
+REST API, leave MCP running, and run:
+
+```powershell
+./scripts/Test-McpCheckpoint.ps1 -BackendUnavailable
+```
 
 For interactive review, run `npx @modelcontextprotocol/inspector`, open its
 printed UI URL, select **Streamable HTTP**, and connect to
-`http://127.0.0.1:5143/mcp`. List tools and call `server_info` with `{}`.
-Inspector UI has not been manually verified in this checkpoint; the HTTP script
-provides the protocol verification.
+`http://127.0.0.1:5143/mcp`. List tools and call `create_short_link` with
+`{"url":"https://example.com/"}`.
 
 ## Message flow
 
@@ -98,39 +109,31 @@ provides the protocol verification.
 2. SDK returns the negotiated version and server capabilities; client sends
    `notifications/initialized` and uses the negotiated `MCP-Protocol-Version` header.
 3. `tools/list` returns tool metadata and input JSON schema.
-4. `tools/call` names `server_info` with empty arguments; the SDK dispatches to
-   the C# method and returns its text with the same request ID.
+4. `tools/call` names `create_short_link` and sends the destination URL. The SDK
+   invokes the C# method, which calls `POST /links` on the REST API. The SDK then
+   returns the created link with the same request ID.
 
-Observed call and response (HTTP/SSE envelope omitted):
+Example call and shortened response:
 
 ```json
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"server_info","arguments":{}}}
-{"result":{"content":[{"type":"text","text":"AyShort MCP server: local Streamable HTTP checkpoint. Link creation and statistics are not implemented yet."}]},"id":3,"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_short_link","arguments":{"url":"https://example.com/"}}}
+{"jsonrpc":"2.0","id":3,"result":{"structuredContent":{"code":"f3D8AVr","shortUrl":"http://localhost:5142/f3D8AVr"}}}
 ```
 
 HTTP carries the message; JSON-RPC identifies the operation and correlates the
 response; MCP supplies initialization, discovery and tool-call semantics.
-SSE response framing is part of Streamable HTTP and does not mean the legacy
-SSE transport is being used. Later, a tool call will make a REST request to
-AyShort; the current tool returns only local information.
+Streamable HTTP can carry its response in an SSE message.
 
-## Verification — 24 November 2026
+## Link creation verification
 
 - `dotnet build AyShort.sln -c Release`: passed, zero warnings/errors.
 - `dotnet test tests/Unit/UnitTests.csproj -c Release --no-build --no-restore`:
   14 passed.
 - With `TEST_DB_CONNECTION` pointing to the Docker `ayshort_test` database on
-  port 5433, `dotnet test tests/Integration/IntegrationTests.csproj -c Release
-  --no-build --no-restore`: 20 passed.
-- Existing API run with README local configuration: liveness Alive; readiness
-  Healthy (PostgreSQL and Redis Up); `POST /links` for `https://example.com`
-  returned 201 with code `mxofowp`; stats returned clicks 0 and null last access
-  and expiration. Disposable local development data only.
-- `./scripts/Test-McpCheckpoint.ps1`: passed initialize, tools/list, tools/call;
-  negotiated `2025-11-25`, observed `text/event-stream` responses.
+  port 5433, the Release integration suite passed all 20 tests.
+- The protocol smoke test created a real short link, verified the redirect,
+  and checked that an unsupported scheme and a stopped API return tool errors.
+- [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
+  also discovered the tool and returned a real code and short URL.
 
-Initial restricted runs hit NuGet DNS/test-host access problems; verification
-above used approved access. A subsequent restore resolved missing xUnit
-references. Release verification avoided Debug file locks from the running API.
-
-Stop here for review before adding real API tools.
+The next slice adds `get_link_stats` using `GET /links/{code}/stats`.

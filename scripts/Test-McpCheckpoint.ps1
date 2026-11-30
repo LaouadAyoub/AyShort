@@ -1,4 +1,7 @@
-param([string]$Endpoint = 'http://127.0.0.1:5143/mcp')
+param(
+    [string]$Endpoint = 'http://127.0.0.1:5143/mcp',
+    [switch]$BackendUnavailable
+)
 
 $ErrorActionPreference = 'Stop'
 $headers = @{ Accept = 'application/json, text/event-stream' }
@@ -35,21 +38,51 @@ $null = Invoke-WebRequest -Uri $Endpoint -Method Post -Headers $headers `
     -Body '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
 $list = Send-McpRequest @{ jsonrpc = '2.0'; id = 2; method = 'tools/list'; params = @{} }
+$tool = $list.result.tools[0]
 if ($list.id -ne 2 -or $list.result.tools.Count -ne 1 -or
-    $list.result.tools[0].name -ne 'server_info' -or
-    $list.result.tools[0].inputSchema.type -ne 'object' -or
-    !$list.result.tools[0].annotations.readOnlyHint) {
-    throw 'Expected exactly one read-only server_info tool with an object input schema.'
+    $tool.name -ne 'create_short_link' -or
+    $tool.inputSchema.properties.url.type -ne 'string' -or
+    $tool.inputSchema.required -notcontains 'url' -or
+    $tool.annotations.readOnlyHint -ne $false -or
+    $tool.annotations.idempotentHint -ne $false) {
+    throw 'Expected one non-idempotent write tool named create_short_link with a required URL.'
 }
 
+$destination = 'https://example.com/'
 $call = Send-McpRequest @{
     jsonrpc = '2.0'; id = 3; method = 'tools/call'
-    params = @{ name = 'server_info'; arguments = @{} }
-}
-if ($call.id -ne 3 -or $call.result.isError -or
-    $call.result.content[0].text -notlike 'AyShort MCP server:*') {
-    throw 'server_info did not return the expected successful result.'
+    params = @{ name = 'create_short_link'; arguments = @{ url = $destination } }
 }
 
-$initialize, $list, $call | ConvertTo-Json -Depth 15
-Write-Host 'PASS: initialize, tools/list and tools/call over Streamable HTTP.'
+if ($BackendUnavailable) {
+    if ($call.id -ne 3 -or !$call.result.isError -or
+        $call.result.content[0].text -notlike '*AyShort API could not be reached*') {
+        throw 'Expected a tool error because the API is stopped.'
+    }
+    Write-Host 'PASS: the stopped API produced a tool error.'
+    return
+}
+
+$link = $call.result.structuredContent
+if ($call.id -ne 3 -or $call.result.isError -or !$link.code -or !$link.shortUrl) {
+    throw "Expected a created link. Received: $($call | ConvertTo-Json -Depth 10 -Compress)"
+}
+
+# Check the redirect without following it to the destination.
+$redirect = curl.exe --silent --show-error --max-time 10 --output NUL `
+    --write-out '%{http_code} %{redirect_url}' -- $link.shortUrl
+if ($LASTEXITCODE -ne 0 -or $redirect -ne "302 $destination") {
+    throw "Expected a 302 redirect to $destination. Received: $redirect"
+}
+
+$invalid = Send-McpRequest @{
+    jsonrpc = '2.0'; id = 4; method = 'tools/call'
+    params = @{ name = 'create_short_link'; arguments = @{ url = 'ftp://example.com/' } }
+}
+if ($invalid.id -ne 4 -or !$invalid.result.isError -or
+    $invalid.result.content[0].text -notlike '*absolute HTTP or HTTPS URL*') {
+    throw 'Expected a tool error for the unsupported URL scheme.'
+}
+
+$link | ConvertTo-Json
+Write-Host 'PASS: tool discovery, link creation, redirect, and invalid URL handling.'
