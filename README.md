@@ -75,16 +75,17 @@ This is a working portfolio demo, not a measured availability guarantee. Open wo
 
 Prerequisites: **.NET 10 SDK**, **Node.js 22.14+** and **Docker Compose**.
 
-From the repository root, start the local database and Redis, then the API:
+Start Docker Desktop. From the repository root, run these commands in separate
+PowerShell terminals as needed:
 
-```powershell
-docker compose up -d postgres redis
-$env:ConnectionStrings__Default = "Host=127.0.0.1;Port=5434;Database=ays;User Id=ays;Password=ays"
-$env:Shortener__BaseUrl = "http://localhost:5142"
-dotnet run --project src/Adapters/In/WebApi/WebApi.csproj --launch-profile http
-```
+| Task | Command |
+| --- | --- |
+| Start PostgreSQL, Redis and the API | `./scripts/Start-Api.ps1` |
+| Run backend unit tests | `dotnet test tests/Unit/UnitTests.csproj` |
+| Start the MCP server | `dotnet run --project src/Adapters/In/McpServer/AyShort.McpServer.csproj` |
+| Test MCP with both servers running | `./scripts/Test-McpCheckpoint.ps1` |
 
-These credentials are for the local Docker development database only. The API applies EF Core migrations at startup. Its [local Swagger UI](http://localhost:5142/swagger) lists the endpoints.
+The API script uses the local Docker development database. The API applies EF Core migrations at startup. Its [local Swagger UI](http://localhost:5142/swagger) lists the endpoints.
 
 In a second terminal, from the repository root:
 
