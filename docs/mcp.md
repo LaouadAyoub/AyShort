@@ -4,6 +4,10 @@ The local Streamable HTTP host exposes one tool, `create_short_link`. It
 accepts an absolute HTTP or HTTPS URL, creates a link through the AyShort API,
 and returns its `code` and `shortUrl`. This is slice 2 of the specification.
 
+Consult the [AyShort MCP specification](https://app.notion.com/p/42274d05d2f181478692f565197ecb9f)
+when scoping a new tool or revisiting hosting and access decisions. Use this
+guide and the current code for implemented behavior and local verification.
+
 ## Phase 0 findings
 
 - `AyShort.sln` targets .NET 10. `Core` contains domain rules, use cases and
