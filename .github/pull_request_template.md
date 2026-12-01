@@ -5,10 +5,10 @@
 - Closes #<id>
 
 ## How to Test
-- Swagger / curl examples
+- List the relevant commands or manual checks and their results.
+- Note any relevant check that could not run.
 
 ## Checklist
-- [ ] Hexagonal boundaries respected (Core has no framework refs)
-- [ ] Unit/Integration tests pass
-- [ ] Errors use RFC7807 ProblemDetails
-- [ ] README/docs updated
+- [ ] The diff delivers the agreed scope.
+- [ ] Relevant checks were run or gaps are documented above.
+- [ ] Contracts, architecture boundaries and docs were reviewed where affected.

@@ -1,19 +1,18 @@
 # AyShort frontend — working agreement
 
-Place this file at frontend/AGENTS.md in the AyShort repository.
-Scope: the React frontend. Preserve existing repository-wide guidance.
+Scope: the React frontend. Follow the [repository working agreements](../AGENTS.md)
+alongside this guide.
 
-## Purpose and first scope
-Build a clear, responsive interface for the existing .NET URL shortener.
-First: static URL form and sample result; then local interaction; then API integration.
-Deliver URL creation, loading/error feedback and copying before statistics lookup.
-Do not add a dashboard requiring endpoints that do not exist.
+## Current scope
+
+The browser app creates short links through the .NET API, shows loading and
+error feedback, and lets users open or copy the result. Add new interactions
+when their feature is in scope and confirm the API contract first.
 
 ## Read first
-- Read ./frontend-design.md before UI changes.
-- Use ./design/ayshort-portfolio-cover.png as the visual reference: preserve
-  continuity with the portfolio through cream, charcoal, olive and burnt orange,
-  bold typography and generous spacing. Follow the design brief for UI adaptation.
+- Read the [design brief](frontend-design.md) before changing visuals or
+  interactions. It describes the visual reference, form states and accessibility
+  expectations.
 - Inspect package.json, configuration, existing components and relevant API contracts.
 - Use local guidance for routine work. Consult Notion when the task needs current
   decisions or an explicit refresh; report access gaps rather than inventing content.
@@ -33,10 +32,9 @@ Distinguish delivered features from independently demonstrated understanding.
 End meaningful learning steps with one small variation or explanation checkpoint.
 
 ## Stack and boundaries
-React, TypeScript, Vite, ESLint; Tailwind is the agreed styling direction.
-Inspect whether Tailwind is installed before using its classes; install/configure it
-only within an authorised setup task. Keep package versions compatible and preserve
-package-lock.json. Do not bypass peer conflicts with force or legacy-peer-deps.
+The stack is React, TypeScript, Vite, Tailwind and ESLint. Use the existing
+theme tokens in `src/index.css` when styling. Keep package versions compatible and
+preserve package-lock.json. Do not bypass peer conflicts with force or legacy-peer-deps.
 Native fetch behind named API functions; local React state and props initially.
 Add routing, global state, query libraries or abstractions for a concrete need.
 
@@ -65,6 +63,7 @@ Use semantic HTML, labels, explicit button types, keyboard access and visible fo
 ## Verification and commits
 From frontend/, inspect the current scripts, then use:
 - npm run dev — development server.
+- npm test — frontend API tests.
 - npm run lint — lint checks.
 - npm run build — TypeScript build checks and production bundle.
 Use npm ci for a clean install when a valid lockfile exists; use npm install when
