@@ -13,6 +13,9 @@
 
 ## Where to look
 
+- [AyShort — Learning React by Building](https://app.notion.com/p/40674d05d2f1812a9a18f61a01ff6bea)
+  is the project Notion reference. Consult it when the task needs current project
+  context, learning goals or decisions; report access gaps rather than guessing.
 - [AyShort engineering guide](docs/engineering.md) covers design defaults,
   coding style and review expectations.
 - [Local setup](README.md#run-locally) and the [technical guide](docs/technical-guide.md)
