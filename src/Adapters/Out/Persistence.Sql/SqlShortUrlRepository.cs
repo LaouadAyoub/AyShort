@@ -65,22 +65,26 @@ public sealed class SqlShortUrlRepository : IShortUrlRepository
         }
     }
 
-    public async Task UpdateAsync(ShortUrl link, CancellationToken ct = default)
+    public async Task RecordAccessAsync(string code, DateTimeOffset accessedAt, CancellationToken ct = default)
     {
+        int rowsUpdated;
         try
         {
-            _context.Links.Update(link);
-            await _context.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            // This handles the case where the entity was modified by another process
-            throw new ConflictException($"Short URL with code '{link.Code.Value}' was modified by another process.", ex);
+            rowsUpdated = await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE "Links"
+                SET "ClicksCount" = "ClicksCount" + 1,
+                    "LastAccessAt" = GREATEST("LastAccessAt", {accessedAt.ToUniversalTime()})
+                WHERE "Code" = {code}
+                """, ct);
         }
         catch (Exception ex)
         {
-            throw new InfrastructureException($"Failed to update short URL with code: {link.Code.Value}", ex);
+            throw new InfrastructureException($"Failed to record access for short URL with code: {code}", ex);
         }
+
+        if (rowsUpdated == 0)
+            throw new ConflictException($"Short URL with code '{code}' no longer exists.");
     }
 
     /// <summary>

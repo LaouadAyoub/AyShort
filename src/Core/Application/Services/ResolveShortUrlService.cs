@@ -33,9 +33,7 @@ public sealed class ResolveShortUrlService(
             var shortUrl = await repo.GetByCodeAsync(code.Value, ct);
             if (shortUrl != null && !shortUrl.IsExpired(clock))
             {
-                // Record access and update repository
-                shortUrl.RecordAccess(clock);
-                await repo.UpdateAsync(shortUrl, ct);
+                await repo.RecordAccessAsync(code.Value, clock.UtcNow, ct);
             }
             return new ResolveShortUrlResult(cachedUrl);
         }
@@ -57,9 +55,7 @@ public sealed class ResolveShortUrlService(
             throw new ExpiredException("Short URL has expired.");
         }
 
-        // Record access (increment clicks, update last access)
-        entity.RecordAccess(clock);
-        await repo.UpdateAsync(entity, ct);
+        await repo.RecordAccessAsync(code.Value, clock.UtcNow, ct);
 
         // Cache for future requests (24 hour TTL)
         await cache.SetAsync(code.Value, entity.OriginalUrl.Value, TimeSpan.FromHours(24), ct);

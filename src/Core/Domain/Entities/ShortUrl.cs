@@ -36,10 +36,17 @@ public sealed class ShortUrl
         return new ShortUrl(code, url, now, expiration);
     }
 
-    public void RecordAccess(IClock clock)
+    public ShortUrl WithRecordedAccess(DateTimeOffset accessedAt)
     {
-        ClicksCount++;
-        LastAccessAt = clock.UtcNow;
+        var latestAccess = LastAccessAt is { } lastAccess && lastAccess > accessedAt
+            ? lastAccess
+            : accessedAt.ToUniversalTime();
+
+        return new ShortUrl(Code, OriginalUrl, CreatedAt, Expiration)
+        {
+            ClicksCount = checked(ClicksCount + 1),
+            LastAccessAt = latestAccess
+        };
     }
 
     public bool IsExpired(IClock clock) => Expiration.HasValue && clock.UtcNow > Expiration.Value;

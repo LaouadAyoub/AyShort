@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Core.Application.Ports.Out;
 using Core.Domain.Entities;
+using Core.Domain.Exceptions;
 
 namespace Adapters.Out.Persistence.InMemory;
 
@@ -23,9 +24,18 @@ public sealed class InMemoryShortUrlRepository : IShortUrlRepository
         return Task.FromResult(shortUrl);
     }
 
-    public Task UpdateAsync(ShortUrl link, CancellationToken ct = default)
+    public Task RecordAccessAsync(string code, DateTimeOffset accessedAt, CancellationToken ct = default)
     {
-        _store.AddOrUpdate(link.Code.Value, link, (_, _) => link);
-        return Task.CompletedTask;
+        while (_store.TryGetValue(code, out var link))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // Replace the whole snapshot only if another request hasn't updated it.
+            var updated = link.WithRecordedAccess(accessedAt);
+            if (_store.TryUpdate(code, updated, link))
+                return Task.CompletedTask;
+        }
+
+        throw new ConflictException($"Short URL with code '{code}' no longer exists.");
     }
 }
