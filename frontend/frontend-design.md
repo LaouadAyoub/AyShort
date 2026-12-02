@@ -49,6 +49,12 @@ alias, expiration or statistics controls when that feature is in scope and
 confirm the API contract before designing the interaction.
 Do not expose repository, architecture or learning terminology in the product UI.
 
+## Link statistics screen
+- Use a dedicated `/stats` page linked from the navigation and the creation result.
+- Accept a code or a short link for the current environment. Show loading, unknown-link and retry feedback in the form.
+- Lead with **Recorded accesses** and group creation, last access and expiration below it. Stack the dates on narrow screens.
+- **Try an example** loads a real demo link. Keep it openable and copyable, with a way to refresh the recorded count after visiting it.
+
 ## State design
 | State | Behaviour |
 | --- | --- |

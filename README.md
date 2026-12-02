@@ -15,10 +15,11 @@ Open the [live app](https://app.ayshort.cc/), enter an HTTP or HTTPS URL, and se
 | Create a short link | Available | `POST /links` |
 | Follow a short link | Open the returned link | `GET /{code}` returns HTTP 302 |
 | Choose a custom alias or expiration | Not yet exposed in the form | Optional fields on `POST /links` |
-| Read access statistics | No statistics screen yet | `GET /links/{code}/stats` |
-| Copy with a dedicated button | Planned; manual copying works | Not applicable |
+| Read access statistics | Open **Link statistics** from the navigation or **View statistics** after creating a link | `GET /links/{code}/stats` |
+| Copy with a dedicated button | Use **Copy link** on the result | Not applicable |
 
 Statistics include recorded accesses, creation time, last access and expiration. Access counts are not unique visitors: repeated requests and automated scanners can contribute.
+Choose **Try an example** on the statistics page to load the public demo link. Open it, then use **Refresh statistics** to see the updated count.
 
 ## Engineering approach
 
