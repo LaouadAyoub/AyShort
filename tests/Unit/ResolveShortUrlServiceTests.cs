@@ -32,9 +32,9 @@ file sealed class FakeRepo : IShortUrlRepository
         return Task.FromResult(link);
     }
     
-    public Task UpdateAsync(ShortUrl link, CancellationToken ct = default)
+    public Task RecordAccessAsync(string code, DateTimeOffset accessedAt, CancellationToken ct = default)
     {
-        _links[link.Code.Value] = link;
+        _links[code] = _links[code].WithRecordedAccess(accessedAt);
         return Task.CompletedTask;
     }
 }

@@ -25,9 +25,9 @@ file sealed class FakeRepo : IShortUrlRepository
         return Task.FromResult(link);
     }
     
-    public Task UpdateAsync(ShortUrl link, CancellationToken ct = default)
+    public Task RecordAccessAsync(string code, DateTimeOffset accessedAt, CancellationToken ct = default)
     {
-        _links[link.Code.Value] = link;
+        _links[code] = _links[code].WithRecordedAccess(accessedAt);
         return Task.CompletedTask;
     }
 }
@@ -48,11 +48,11 @@ public class GetStatsServiceTests
         var entity = ShortUrl.Create(code, url, expiration, clock);
         
         // Simulate some clicks
-        entity.RecordAccess(clock);
+        entity = entity.WithRecordedAccess(clock.UtcNow);
         clock.UtcNow = DateTimeOffset.Parse("2025-01-01T12:00:00Z");
-        entity.RecordAccess(clock);
+        entity = entity.WithRecordedAccess(clock.UtcNow);
         clock.UtcNow = DateTimeOffset.Parse("2025-01-01T18:30:00Z");
-        entity.RecordAccess(clock);
+        entity = entity.WithRecordedAccess(clock.UtcNow);
         
         await repo.AddAsync(entity);
         
@@ -121,7 +121,7 @@ public class GetStatsServiceTests
         var entity = ShortUrl.Create(code, url, expiration, clock);
         
         // Record some access before expiration
-        entity.RecordAccess(clock);
+        entity = entity.WithRecordedAccess(clock.UtcNow);
         
         await repo.AddAsync(entity);
         

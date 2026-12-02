@@ -47,17 +47,15 @@ ResolveShortUrl (Use Case)
 	│  ├─ If negative marker ("__NOT_FOUND__") → throw NotFoundException (404)
 	│  │
 	│  ├─ If cache hit (URL found):
-	│  │  ├─ Get entity from DB (to update clicks)
-	│  │  ├─ ++ClicksCount; LastAccessAt = now
-	│  │  ├─ UpdateAsync
+	│  │  ├─ Get entity from DB
+	│  │  ├─ If present and unexpired → RecordAccessAsync(code, now)
 	│  │  └─ Return cached URL
 	│  │
 	│  └─ If cache miss:
 	│     ├─ IShortUrlRepository.GetByCode(code)
 	│     ├─ If not found → cache negative marker (60s TTL) → 404
 	│     ├─ If expired → cache negative marker (60s TTL) → 410
-	│     ├─ ++ClicksCount; LastAccessAt = now
-	│     ├─ UpdateAsync
+	│     ├─ RecordAccessAsync(code, now)
 	│     ├─ ICacheStore.Set(code → url, 24h TTL)
 	│     └─ Return URL
 	▼
@@ -80,6 +78,16 @@ GetStats (Use Case)
 	▼
 Response → 200 { createdAt, clicks, lastAccess, expiration }
 ```
+
+`clicks` counts recorded accesses to the short link. A redirect request for an
+existing, unexpired link increments the count when the database write succeeds,
+including when the destination was cached. Opening the same link again or having
+a bot or link preview request it can add to the count. Fetching the statistics
+does not increment it. The count does not measure unique visitors.
+
+PostgreSQL increments the current count and keeps the latest access timestamp in
+one update. If the recording write fails, the redirect request currently fails
+instead of redirecting. Changing that behavior is tracked in [#25](https://github.com/LaouadAyoub/AyShort/issues/25).
 
 ### Example Request
 

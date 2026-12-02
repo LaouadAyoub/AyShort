@@ -1,13 +1,83 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Core.Application.DTOs;
+using Core.Application.Ports.Out;
 using Xunit;
 
 public class GetStatsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;
     public GetStatsEndpointTests(WebApplicationFactory<Program> factory) => _factory = factory;
+
+    [Fact]
+    public async Task Concurrent_redirects_each_increment_recorded_accesses()
+    {
+        const int requestCount = 32;
+        const string destination = "https://example.com/concurrent-accesses";
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+        using var created = await client.PostAsJsonAsync("/links", new CreateShortUrlRequest(destination));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var link = await created.Content.ReadFromJsonAsync<CreateShortUrlResult>();
+        Assert.NotNull(link);
+
+        var requests = Enumerable.Range(0, requestCount).Select(async _ =>
+        {
+            using var redirect = await client.GetAsync($"/{link.Code}");
+            Assert.Equal(HttpStatusCode.Found, redirect.StatusCode);
+            Assert.Equal(destination, redirect.Headers.Location?.AbsoluteUri);
+        });
+        await Task.WhenAll(requests);
+
+        var stats = await client.GetFromJsonAsync<GetStatsResult>($"/links/{link.Code}/stats");
+        Assert.NotNull(stats);
+        Assert.Equal(requestCount, stats.Clicks);
+        Assert.NotNull(stats.LastAccess);
+    }
+
+    [Fact]
+    public async Task Recording_an_older_access_keeps_the_latest_timestamp()
+    {
+        var clock = new TestClock();
+        using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IClock>();
+            services.AddSingleton<IClock>(clock);
+        }));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+        using var created = await client.PostAsJsonAsync("/links", new CreateShortUrlRequest("https://example.com/access-order"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var link = await created.Content.ReadFromJsonAsync<CreateShortUrlResult>();
+        Assert.NotNull(link);
+
+        var newestAccess = clock.UtcNow.AddMinutes(2);
+        clock.UtcNow = newestAccess;
+        using var newerRedirect = await client.GetAsync($"/{link.Code}");
+        Assert.Equal(HttpStatusCode.Found, newerRedirect.StatusCode);
+
+        clock.UtcNow = newestAccess.AddMinutes(-1);
+        using var olderRedirect = await client.GetAsync($"/{link.Code}");
+        Assert.Equal(HttpStatusCode.Found, olderRedirect.StatusCode);
+
+        var stats = await client.GetFromJsonAsync<GetStatsResult>($"/links/{link.Code}/stats");
+        Assert.NotNull(stats);
+        Assert.Equal(2, stats.Clicks);
+        Assert.Equal(newestAccess, stats.LastAccess);
+    }
+
+    private sealed class TestClock : IClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    }
 
     [Fact]
     public async Task Get_links_code_stats_returns_200_with_stats()
@@ -25,7 +95,7 @@ public class GetStatsEndpointTests : IClassFixture<WebApplicationFactory<Program
         var createResult = await createResp.Content.ReadFromJsonAsync<CreateShortUrlResult>();
         Assert.NotNull(createResult);
         
-        // Access the URL once (only first access counts due to caching)
+        // Access the URL once
         var redirectResp = await client.GetAsync($"/{createResult.Code}");
         Assert.Equal(HttpStatusCode.Found, redirectResp.StatusCode);
 
@@ -36,7 +106,7 @@ public class GetStatsEndpointTests : IClassFixture<WebApplicationFactory<Program
         Assert.Equal(HttpStatusCode.OK, statsResp.StatusCode);
         var statsResult = await statsResp.Content.ReadFromJsonAsync<GetStatsResult>();
         Assert.NotNull(statsResult);
-        Assert.Equal(1, statsResult!.Clicks); // Only first access counts due to cache
+        Assert.Equal(1, statsResult!.Clicks);
         Assert.NotNull(statsResult.LastAccess);
         Assert.True(statsResult.CreatedAt <= DateTimeOffset.UtcNow);
     }
