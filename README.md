@@ -66,9 +66,9 @@ The database preserves links across API redeploys; the in-memory cache can be re
 ## Verification and current limits
 
 - **Backend:** unit tests cover use cases; integration tests exercise HTTP behavior and persistence against a dedicated PostgreSQL database.
-- **Frontend:** API-helper tests simulate successful responses, validation errors, network failures and invalid response bodies. ESLint and the production build check the frontend locally.
+- **Frontend:** API-helper tests simulate successful responses, validation errors, network failures and invalid response bodies. Run `npm test`, `npm run lint` and `npm run build` in `frontend/` to reproduce the frontend checks locally.
 - **Browser checks:** real creation and redirects, loading/disabled controls, validation and retry, keyboard interaction and narrow layouts were checked during delivery.
-- **CI:** [GitHub Actions](https://github.com/LaouadAyoub/AyShort/actions/workflows/ci.yml) builds and tests the backend on pull requests. Frontend test/lint commands are not currently part of that workflow. Its push filter still names `main`, although the default branch is `master`.
+- **CI:** [GitHub Actions](https://github.com/LaouadAyoub/AyShort/actions/workflows/ci.yml) runs separate backend and frontend jobs on pull requests. The frontend job installs dependencies with `npm ci` and runs tests, lint and the production build. The push filter still names `main`, although the default branch is `master`.
 
 This is a working portfolio demo, not a measured availability guarantee. Open work includes [redirect independence from click recording (#25)](https://github.com/LaouadAyoub/AyShort/issues/25), [concurrent click-count accuracy (#26)](https://github.com/LaouadAyoub/AyShort/issues/26), [runtime and deployment maintenance (#27)](https://github.com/LaouadAyoub/AyShort/issues/27), and [remaining observability/resilience work (#18)](https://github.com/LaouadAyoub/AyShort/issues/18). Cached-link expiration behavior also needs further coverage; expiration checks must not be assumed complete on every path.
 
