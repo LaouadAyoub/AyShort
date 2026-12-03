@@ -3,10 +3,31 @@ import type { FormEvent } from 'react'
 import { createShortLink, LinkApiError } from './api/links'
 import type { CreateShortUrlResult } from './api/links'
 import { ShortLinkResult } from './features/create-link/ShortLinkResult'
+import { LinkStatisticsPage } from './features/link-stats/LinkStatisticsPage'
 
 const projectReadmeUrl = 'https://github.com/LaouadAyoub/AyShort#readme'
 
 function App() {
+  const isStatsPage = window.location.pathname.replace(/\/$/, '') === '/stats'
+  const navLink = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[current=page]:bg-surface aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:underline-offset-4'
+
+  return (
+    <>
+      <header className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 pt-5">
+        <a className="inline-flex min-h-11 items-center rounded-sm text-lg font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href="/">
+          AyShort<span aria-hidden="true" className="text-focus">.</span>
+        </a>
+        <nav className="flex flex-wrap gap-1" aria-label="Main">
+          <a className={navLink} href="/" aria-current={!isStatsPage ? 'page' : undefined}>Shorten</a>
+          <a className={navLink} href="/stats" aria-current={isStatsPage ? 'page' : undefined}>Link statistics</a>
+        </nav>
+      </header>
+      {isStatsPage ? <LinkStatisticsPage /> : <CreateLinkPage />}
+    </>
+  )
+}
+
+function CreateLinkPage() {
   const [url, setUrl] = useState('')
   const [result, setResult] = useState<CreateShortUrlResult | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -78,7 +99,7 @@ function App() {
         {error && <p id="link-error" role="alert">{error.message}</p>}
       </form>
       {result && (
-        <ShortLinkResult key={result.shortUrl} shortUrl={result.shortUrl} />
+        <ShortLinkResult key={result.shortUrl} shortUrl={result.shortUrl} code={result.code} />
       )}
 
       <section className="mt-12 border-t border-border/40 pt-6" aria-labelledby="about-heading">

@@ -3,6 +3,13 @@ export type CreateShortUrlResult = {
   shortUrl: string
 }
 
+export type LinkStatistics = {
+  createdAt: string
+  clicks: number
+  lastAccess: string | null
+  expiration: string | null
+}
+
 export class LinkApiError extends Error {
   status: number | undefined
 
@@ -63,4 +70,54 @@ export async function createShortLink(url: string): Promise<CreateShortUrlResult
   }
 
   return { code: result.code, shortUrl: result.shortUrl }
+}
+
+export async function getLinkStatistics(code: string, signal?: AbortSignal): Promise<LinkStatistics> {
+  let response: Response
+  try {
+    response = await fetch(`/api/links/${encodeURIComponent(code)}/stats`, { signal, cache: 'no-store' })
+  } catch {
+    signal?.throwIfAborted()
+    throw new LinkApiError('Could not reach the service. Check your connection and try again.')
+  }
+
+  if (response.status === 404) {
+    throw new LinkApiError('No short link found for that code. Check it and try again.', 404)
+  }
+  if (!response.ok) {
+    const message = response.status >= 500
+      ? 'The service is unavailable. Please try again.'
+      : 'Could not load the link statistics. Please try again.'
+    throw new LinkApiError(message, response.status)
+  }
+
+  let result: unknown
+  try {
+    result = await response.json()
+  } catch {
+    signal?.throwIfAborted()
+    throw new LinkApiError('The server returned an unexpected response. Please try again.')
+  }
+
+  if (
+    typeof result !== 'object' || result === null ||
+    !('createdAt' in result) || !isDate(result.createdAt) ||
+    !('clicks' in result) || typeof result.clicks !== 'number' ||
+    !Number.isSafeInteger(result.clicks) || result.clicks < 0 ||
+    !('lastAccess' in result) || (result.lastAccess !== null && !isDate(result.lastAccess)) ||
+    !('expiration' in result) || (result.expiration !== null && !isDate(result.expiration))
+  ) {
+    throw new LinkApiError('The server returned an unexpected response. Please try again.')
+  }
+
+  return {
+    createdAt: result.createdAt,
+    clicks: result.clicks,
+    lastAccess: result.lastAccess,
+    expiration: result.expiration,
+  }
+}
+
+function isDate(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
 }

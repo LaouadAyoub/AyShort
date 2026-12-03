@@ -49,6 +49,11 @@ alias, expiration or statistics controls when that feature is in scope and
 confirm the API contract before designing the interaction.
 Do not expose repository, architecture or learning terminology in the product UI.
 
+## Link statistics screen
+- Lead with **Recorded accesses**. Group creation, last access and expiration as supporting details and stack them on narrow screens.
+- Keep loading, lookup errors and retry feedback close to the form.
+- Offer a real example so first-time visitors can open the link and see the count change.
+
 ## State design
 | State | Behaviour |
 | --- | --- |

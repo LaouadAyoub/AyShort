@@ -19,6 +19,20 @@ Open the URL Vite prints. The form sends `POST /api/links`; Vite's development
 proxy forwards it to `http://localhost:5142/links`. Keep both servers running.
 If the API port changes, update `server.proxy` in `vite.config.ts`.
 
+### Statistics example
+
+**Try an example** on `/stats` looks up the saved `ayshort-demo` code. If you
+start with a fresh local database, create the example once while the API is running:
+
+```powershell
+$example = @{
+    url = 'https://github.com/LaouadAyoub/AyShort#readme'
+    alias = 'ayshort-demo'
+} | ConvertTo-Json
+Invoke-RestMethod -Uri 'http://localhost:5142/links' -Method Post `
+    -ContentType 'application/json' -Body $example
+```
+
 `npm test` runs API-helper tests using Node's built-in test runner and TypeScript
 stripping (verified with Node 22.14). These tests simulate HTTP and network responses;
 run both servers to check the real browser-to-backend flow as well.
