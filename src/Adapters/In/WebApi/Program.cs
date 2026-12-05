@@ -246,9 +246,12 @@ app.MapPost("/links", async (ICreateShortUrl useCase, CreateShortUrlRequest req,
     .Produces(StatusCodes.Status400BadRequest)
     .Produces(StatusCodes.Status409Conflict);
 
-app.MapGet("/{code}", async (IResolveShortUrl useCase, string code, CancellationToken ct) =>
+app.MapGet("/{code}", async (IResolveShortUrl useCase, string code, HttpContext context, ILogger<Program> logger, CancellationToken ct) =>
 {
     var result = await useCase.ExecuteAsync(new ResolveShortUrlRequest(code), ct);
+    if (result.AccessRecordingFailed)
+        logger.LogWarning("Redirect access could not be recorded. TraceId: {TraceId}", context.TraceIdentifier);
+
     return Results.Redirect(result.OriginalUrl, permanent: false);
 })
     .Produces(StatusCodes.Status302Found)

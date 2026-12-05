@@ -42,23 +42,14 @@ Web API (Inbound Adapter)
 	│  calls IResolveShortUrl
 	▼
 ResolveShortUrl (Use Case)
-	│  ICacheStore.Get(code)
-	│  │
-	│  ├─ If negative marker ("__NOT_FOUND__") → throw NotFoundException (404)
-	│  │
-	│  ├─ If cache hit (URL found):
-	│  │  ├─ Get entity from DB
-	│  │  ├─ If present and unexpired → RecordAccessAsync(code, now)
-	│  │  └─ Return cached URL
-	│  │
-	│  └─ If cache miss:
-	│     ├─ IShortUrlRepository.GetByCode(code)
-	│     ├─ If not found → cache negative marker (60s TTL) → 404
-	│     ├─ If expired → cache negative marker (60s TTL) → 410
-	│     ├─ RecordAccessAsync(code, now)
-	│     ├─ ICacheStore.Set(code → url, 24h TTL)
-	│     └─ Return URL
+	│  Read cache: cached missing → 404, cached expired → 410
+	│  Read link from the repository even when a destination is cached
+	│  ├─ Missing → cache missing marker (60s TTL) → 404
+	│  ├─ Expired → cache expired marker (60s TTL) → 410
+	│  └─ Valid → attempt RecordAccessAsync(code, now) once
+	│             cache the destination on a miss and return it
 	▼
+Web API logs a warning if the access write failed
 Response → 302 Redirect Location: originalUrl
 ```
 
@@ -86,8 +77,11 @@ a bot or link preview request it can add to the count. Fetching the statistics
 does not increment it. The count does not measure unique visitors.
 
 PostgreSQL increments the current count and keeps the latest access timestamp in
-one update. If the recording write fails, the redirect request currently fails
-instead of redirecting. Changing that behavior is tracked in [#25](https://github.com/LaouadAyoub/AyShort/issues/25).
+one update. Recording is best effort. AyShort waits for one write attempt and
+continues redirecting if it fails after the destination has been resolved. The
+API logs a warning with the request trace ID. An access may be missing from the
+statistics, and there is no retry or queue. A failed destination lookup still
+returns an error.
 
 ### Example Request
 
@@ -307,19 +301,14 @@ See **[docs/04-testing-redis.md](04-testing-redis.md)** for detailed testing gui
   } }
   ```
 - A blank or absent effective `Redis:Connection` selects the in-memory implementation at startup. appsettings.json configures local Redis by default; the Docker deployment image overrides it with an empty value. Redis unavailability does not automatically switch implementations: initial connection failure can prevent startup. The Redis adapter catches RedisException during cache operations and treats reads as misses or skips writes.
-- **Negative caching:** Unknown codes are cached with `"__NOT_FOUND__"` for 60 seconds to reduce repeated lookups. This is not rate limiting or complete abuse protection.
+- **Negative caching:** Unknown codes use `"__NOT_FOUND__"` and expired links use `"__EXPIRED__"`. Both markers are cached for 60 seconds and preserve their respective 404 and 410 responses.
 - **Cache warming:** New short URLs are immediately cached on creation for instant first-resolve
 
 The create/resolve use cases explicitly supply a 24-hour positive TTL, and the
 application's ShortUrlOptions currently supplies the 60-second negative TTL.
 Do not assume changing Redis option values alone changes those use-case TTLs.
-Cache hits still read PostgreSQL and may write access statistics; caching does
-not make redirects independent of the database. The current cache-hit path can
-also return a cached URL after an expiration check fails, so the cache flow is
-not a guarantee of complete expiration enforcement. See open issues
-[#25](https://github.com/LaouadAyoub/AyShort/issues/25) and
-[#26](https://github.com/LaouadAyoub/AyShort/issues/26) for related redirect and
-analytics reliability work.
+Cached destinations still require a PostgreSQL read to confirm the link exists
+and has not expired. Only the subsequent statistics write is best effort.
 
 **Database:**
 - Set connection string via environment variable or User Secrets:
