@@ -23,4 +23,22 @@ public sealed class LinkTools
 
         return api.CreateShortLinkAsync(url, cancellationToken);
     }
+
+    [McpServerTool(Name = "get_link_stats", ReadOnly = true, Destructive = false,
+        Idempotent = true, OpenWorld = true, UseStructuredContent = true)]
+    [Description("Looks up saved statistics for an AyShort code without opening the link. Clicks counts recorded accesses, including repeat and automated requests.")]
+    public static Task<LinkStatistics> GetLinkStats(
+        [Description("The AyShort short code, such as abc123. Enter the code rather than the full URL.")] string code,
+        AyShortApiClient api,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            throw new McpException("An AyShort short code is required.");
+
+        // Keep the code in one path segment. The API validates the short-code format.
+        if (code is "." or "..")
+            throw new McpException("Enter an AyShort short code.");
+
+        return api.GetLinkStatsAsync(code, cancellationToken);
+    }
 }

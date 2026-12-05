@@ -1,8 +1,15 @@
 # AyShort MCP local guide
 
-The local Streamable HTTP host exposes one tool, `create_short_link`. It
-accepts an absolute HTTP or HTTPS URL, creates a link through the AyShort API,
-and returns its `code` and `shortUrl`. This is slice 2 of the specification.
+The local Streamable HTTP host exposes two tools:
+
+| Tool | Input | Result |
+| --- | --- | --- |
+| `create_short_link` | An absolute HTTP or HTTPS destination URL | Creates a link and returns its `code` and `shortUrl`. |
+| `get_link_stats` | An AyShort short code | Returns `code`, `createdAt`, `clicks`, `lastAccess`, and `expiration`. |
+
+Statistics lookups are read-only. `clicks` counts recorded accesses, including
+repeat visits and automated requests. A stats lookup does not open the link or
+increment its count. A new link has zero accesses and a null `lastAccess`.
 
 Consult the [AyShort MCP specification](https://app.notion.com/p/42274d05d2f181478692f565197ecb9f)
 when scoping a new tool or revisiting hosting and access decisions. Use this
@@ -74,6 +81,11 @@ HTTP. The client makes one POST per call and disables redirect following. If
 the API times out or the connection breaks, the tool reports that creation
 could not be confirmed because the API may already have saved the link.
 
+For `get_link_stats`, the client sends `GET /links/{code}/stats`. The API
+validates the code and reads its stored statistics. The tool adds the requested
+code to the result and reports useful tool errors for invalid or unknown codes,
+timeouts, and unavailable API connections.
+
 `AyShortApi__BaseUrl` defaults to `http://localhost:5142`.
 `AyShortApi__TimeoutSeconds` defaults to `5`. Set these environment variables
 before starting the MCP host if your local API settings differ.
@@ -93,10 +105,11 @@ In a third terminal, run the smoke test with PowerShell 7 on Windows:
 ./scripts/Test-McpCheckpoint.ps1
 ```
 
-The script checks discovery, creates a disposable link to `https://example.com/`,
-checks the HTTP 302 response without following it, and verifies that an FTP
-destination returns a tool error. To verify the unavailable API error, stop the
-REST API, leave MCP running, and run:
+The script discovers both tools and creates a disposable link to
+`https://example.com/`. It reads the initial stats, checks the HTTP 302 response
+without following it, then verifies that the count is one and stays one on
+another lookup. It also checks invalid input and an unknown code. To verify the
+unavailable API errors, stop the REST API, leave MCP running, and run:
 
 ```powershell
 ./scripts/Test-McpCheckpoint.ps1 -BackendUnavailable
@@ -105,7 +118,8 @@ REST API, leave MCP running, and run:
 For interactive review, run `npx @modelcontextprotocol/inspector`, open its
 printed UI URL, select **Streamable HTTP**, and connect to
 `http://127.0.0.1:5143/mcp`. List tools and call `create_short_link` with
-`{"url":"https://example.com/"}`.
+`{"url":"https://example.com/"}`, then call `get_link_stats` with the returned
+code, for example `{"code":"f3D8AVr"}`.
 
 ## Message flow
 
@@ -116,6 +130,8 @@ printed UI URL, select **Streamable HTTP**, and connect to
 4. `tools/call` names `create_short_link` and sends the destination URL. The SDK
    invokes the C# method, which calls `POST /links` on the REST API. The SDK then
    returns the created link with the same request ID.
+5. A `get_link_stats` call sends the code. The C# method calls
+   `GET /links/{code}/stats` and returns the statistics as structured content.
 
 Example call and shortened response:
 
@@ -140,4 +156,11 @@ Streamable HTTP can carry its response in an SSE message.
 - [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
   also discovered the tool and returned a real code and short URL.
 
-The next slice adds `get_link_stats` using `GET /links/{code}/stats`.
+## Link statistics verification
+
+- The Release solution build passed with zero warnings and errors.
+- The Streamable HTTP smoke check discovered both tools and recorded the count
+  changing from zero to one after a redirect. A repeat lookup preserved the count
+  and last-access timestamp.
+- Invalid and unknown codes returned tool errors. With the REST API stopped,
+  both tools returned errors and the MCP host remained reachable.

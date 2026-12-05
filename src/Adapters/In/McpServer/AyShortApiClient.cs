@@ -47,8 +47,58 @@ public sealed class AyShortApiClient(HttpClient client)
             throw new McpException("AyShort returned invalid link information.");
         }
     }
+
+    public async Task<LinkStatistics> GetLinkStatsAsync(string code, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await client.GetAsync($"/links/{Uri.EscapeDataString(code)}/stats", cancellationToken);
+
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new McpException(response.StatusCode switch
+                {
+                    HttpStatusCode.BadRequest => "AyShort rejected the short code. Use 3–20 letters, digits, underscores, or hyphens.",
+                    HttpStatusCode.NotFound => "No AyShort link was found for that code.",
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "AyShort denied access to link statistics.",
+                    _ => $"AyShort returned HTTP {(int)response.StatusCode}. Link statistics could not be loaded."
+                });
+            }
+
+            var stats = await response.Content.ReadFromJsonAsync<StatsResponse>(cancellationToken);
+            if (stats is null || stats.Clicks < 0)
+                throw new McpException("AyShort returned invalid link statistics.");
+
+            return new LinkStatistics(code, stats.CreatedAt, stats.Clicks, stats.LastAccess, stats.Expiration);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new McpException("The AyShort API timed out while loading link statistics.");
+        }
+        catch (HttpRequestException)
+        {
+            throw new McpException("The AyShort API could not be reached or the connection was interrupted. Link statistics could not be loaded.");
+        }
+        catch (JsonException)
+        {
+            throw new McpException("AyShort returned invalid link statistics.");
+        }
+    }
+
+    private sealed record StatsResponse(
+        [property: JsonRequired] DateTimeOffset CreatedAt,
+        [property: JsonRequired] int Clicks,
+        DateTimeOffset? LastAccess,
+        DateTimeOffset? Expiration);
 }
 
 public sealed record CreatedShortLink(
     [property: JsonPropertyName("code")] string Code,
     [property: JsonPropertyName("shortUrl")] string ShortUrl);
+
+public sealed record LinkStatistics(
+    [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("clicks")] int Clicks,
+    [property: JsonPropertyName("lastAccess"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastAccess,
+    [property: JsonPropertyName("expiration"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? Expiration);

@@ -104,7 +104,7 @@ For automated test commands, database isolation, Redis configuration and API exa
 
 - [Calm Engineering in AyShort](docs/engineering.md) — how we scope, implement, verify and review a change.
 
-- [Local MCP guide](docs/mcp.md) — create a real short link over Streamable HTTP and verify the result with a PowerShell smoke test.
+- [Local MCP guide](docs/mcp.md) — create short links and look up their statistics over Streamable HTTP, with a PowerShell smoke test for both tools.
 
 - [Technical guide](docs/technical-guide.md) — detailed create/resolve/stats flows, API examples, configuration, migrations and tests; preserves the original README material.
 - [Architecture notes](docs/02-architecture.md) — backend boundaries, ports and trade-offs, with historical design targets distinguished from delivered behavior.
