@@ -70,7 +70,7 @@ The database preserves links across API redeploys; the in-memory cache can be re
 - **Browser checks:** real creation and redirects, loading/disabled controls, validation and retry, keyboard interaction and narrow layouts were checked during delivery.
 - **CI:** [GitHub Actions](https://github.com/LaouadAyoub/AyShort/actions/workflows/ci.yml) runs separate backend and frontend jobs on pull requests. The frontend job installs dependencies with `npm ci` and runs tests, lint and the production build. The push filter still names `main`, although the default branch is `master`.
 
-This is a working portfolio demo, not a measured availability guarantee. Open work includes [redirect independence from click recording (#25)](https://github.com/LaouadAyoub/AyShort/issues/25), [concurrent click-count accuracy (#26)](https://github.com/LaouadAyoub/AyShort/issues/26), [runtime and deployment maintenance (#27)](https://github.com/LaouadAyoub/AyShort/issues/27), and [remaining observability/resilience work (#18)](https://github.com/LaouadAyoub/AyShort/issues/18). Cached-link expiration behavior also needs further coverage; expiration checks must not be assumed complete on every path.
+Redirects can continue if recording an access fails after the link has been resolved. Access statistics may miss those visits. Open work includes [deployment operations (#40)](https://github.com/LaouadAyoub/AyShort/issues/40) and [remaining observability and resilience work (#18)](https://github.com/LaouadAyoub/AyShort/issues/18).
 
 ## Run locally
 

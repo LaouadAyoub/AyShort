@@ -45,12 +45,18 @@ public class ResolveShortUrlServiceTests
     public async Task Cache_hit_returns_original_url()
     {
         var cache = new FakeCache();
-        await cache.SetAsync("abc123", "https://example.com");
-        
-        var svc = new ResolveShortUrlService(cache, new FakeRepo(), new FakeClock(), new ShortUrlOptions());
+        var repo = new FakeRepo();
+        var clock = new FakeClock();
+        const string destination = "https://example.com/";
+        await cache.SetAsync("abc123", destination);
+        await repo.AddAsync(ShortUrl.Create(
+            Core.Domain.ValueObjects.ShortCode.Create("abc123"),
+            Core.Domain.ValueObjects.OriginalUrl.Create(destination), null, clock));
+
+        var svc = new ResolveShortUrlService(cache, repo, clock, new ShortUrlOptions());
         var result = await svc.ExecuteAsync(new ResolveShortUrlRequest("abc123"));
         
-        Assert.Equal("https://example.com", result.OriginalUrl);
+        Assert.Equal(destination, result.OriginalUrl);
     }
 
     [Fact]
@@ -83,6 +89,16 @@ public class ResolveShortUrlServiceTests
         var svc = new ResolveShortUrlService(new FakeCache(), new FakeRepo(), new FakeClock(), new ShortUrlOptions());
         await Assert.ThrowsAsync<NotFoundException>(() => 
             svc.ExecuteAsync(new ResolveShortUrlRequest("unknown")));
+    }
+
+    [Fact]
+    public async Task Cached_destination_for_missing_link_still_throws_not_found()
+    {
+        var cache = new FakeCache();
+        await cache.SetAsync("missing", "https://example.com/");
+        var svc = new ResolveShortUrlService(cache, new FakeRepo(), new FakeClock(), new ShortUrlOptions());
+
+        await Assert.ThrowsAsync<NotFoundException>(() => svc.ExecuteAsync(new ResolveShortUrlRequest("missing")));
     }
     
     [Fact]
@@ -124,8 +140,10 @@ public class ResolveShortUrlServiceTests
         Assert.Null(repoCheck);
     }
 
-    [Fact]
-    public async Task Expired_link_throws_expired()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Expired_link_throws_expired_on_first_and_repeated_lookup(bool cached)
     {
         var cache = new FakeCache();
         var repo = new FakeRepo();
@@ -138,12 +156,16 @@ public class ResolveShortUrlServiceTests
             DateTimeOffset.Parse("2025-01-02T00:00:00Z"), // expires tomorrow
             clock);
         await repo.AddAsync(shortUrl);
+        if (cached)
+            await cache.SetAsync("expired", shortUrl.OriginalUrl.Value);
         
         // Advance time past expiration
         clock.UtcNow = DateTimeOffset.Parse("2025-01-03T00:00:00Z");
         
         var svc = new ResolveShortUrlService(cache, repo, clock, new ShortUrlOptions());
         await Assert.ThrowsAsync<ExpiredException>(() => 
+            svc.ExecuteAsync(new ResolveShortUrlRequest("expired")));
+        await Assert.ThrowsAsync<ExpiredException>(() =>
             svc.ExecuteAsync(new ResolveShortUrlRequest("expired")));
     }
 

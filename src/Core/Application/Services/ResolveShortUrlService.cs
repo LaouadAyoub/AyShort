@@ -13,53 +13,56 @@ public sealed class ResolveShortUrlService(
     ShortUrlOptions options) : IResolveShortUrl
 {
     private const string NegativeCacheMarker = "__NOT_FOUND__";
+    private const string ExpiredCacheMarker = "__EXPIRED__";
 
     public async Task<ResolveShortUrlResult> ExecuteAsync(ResolveShortUrlRequest request, CancellationToken ct = default)
     {
         var code = ShortCode.Create(request.Code);
 
-        // Try cache first for the URL
         var cachedUrl = await cache.GetAsync(code.Value, ct);
-        
-        // Check for negative cache marker (indicates previously not found)
         if (cachedUrl == NegativeCacheMarker)
-        {
             throw new NotFoundException("Short URL not found.");
-        }
-        
-        if (!string.IsNullOrEmpty(cachedUrl))
-        {
-            // Cache hit - still need to record access for accurate analytics
-            var shortUrl = await repo.GetByCodeAsync(code.Value, ct);
-            if (shortUrl != null && !shortUrl.IsExpired(clock))
-            {
-                await repo.RecordAccessAsync(code.Value, clock.UtcNow, ct);
-            }
-            return new ResolveShortUrlResult(cachedUrl);
-        }
+        if (cachedUrl == ExpiredCacheMarker)
+            throw new ExpiredException("Short URL has expired.");
 
-        // Cache miss - get from repository
+        // A cached destination does not establish that the link still exists or is unexpired.
         var entity = await repo.GetByCodeAsync(code.Value, ct);
         if (entity == null)
         {
-            // Store negative cache marker with short TTL to prevent repeated DB lookups
-            await cache.SetAsync(code.Value, NegativeCacheMarker, TimeSpan.FromSeconds(options.NegativeCacheTtlSeconds), ct);
+            await CacheFailureAsync(code.Value, NegativeCacheMarker, ct);
             throw new NotFoundException("Short URL not found.");
         }
 
-        // Check if expired
         if (entity.IsExpired(clock))
         {
-            // Don't cache expired links for long - use negative cache TTL
-            await cache.SetAsync(code.Value, NegativeCacheMarker, TimeSpan.FromSeconds(options.NegativeCacheTtlSeconds), ct);
+            await CacheFailureAsync(code.Value, ExpiredCacheMarker, ct);
             throw new ExpiredException("Short URL has expired.");
         }
 
-        await repo.RecordAccessAsync(code.Value, clock.UtcNow, ct);
+        var destination = string.IsNullOrEmpty(cachedUrl) ? entity.OriginalUrl.Value : cachedUrl;
+        var accessRecorded = await TryRecordAccessAsync(code.Value, ct);
 
-        // Cache for future requests (24 hour TTL)
-        await cache.SetAsync(code.Value, entity.OriginalUrl.Value, TimeSpan.FromHours(24), ct);
+        if (string.IsNullOrEmpty(cachedUrl))
+            await cache.SetAsync(code.Value, destination, TimeSpan.FromHours(24), ct);
 
-        return new ResolveShortUrlResult(entity.OriginalUrl.Value);
+        return new ResolveShortUrlResult(destination, AccessRecordingFailed: !accessRecorded);
+    }
+
+    private Task CacheFailureAsync(string code, string marker, CancellationToken ct)
+        => cache.SetAsync(code, marker, TimeSpan.FromSeconds(options.NegativeCacheTtlSeconds), ct);
+
+    private async Task<bool> TryRecordAccessAsync(string code, CancellationToken ct)
+    {
+        var accessedAt = clock.UtcNow;
+        try
+        {
+            await repo.RecordAccessAsync(code, accessedAt, ct);
+            return true;
+        }
+        catch (Exception ex) when (ex is InfrastructureException or ConflictException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return false;
+        }
     }
 }
