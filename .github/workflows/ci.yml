@@ -23,6 +23,15 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
 
     env:
       # Mapped by TestDatabaseInitializer to ConnectionStrings:Default
@@ -62,12 +71,12 @@ jobs:
             exit 1
 
       - name: Run Unit Tests (fast fail)
-        run: dotnet test --no-build -c Release --filter "FullyQualifiedName~Unit" --verbosity normal
+        run: dotnet test tests/Unit/UnitTests.csproj --no-build -c Release --verbosity normal
 
       - name: Run Integration Tests
-        run: |
-          echo "Running integration tests against $TEST_DB_CONNECTION" | sed 's/Password=[^;]*/Password=****/'
-          dotnet test --no-build -c Release --filter "FullyQualifiedName~Integration" --verbosity normal
+        env:
+          Redis__Connection: '127.0.0.1:6379'
+        run: dotnet test tests/Integration/IntegrationTests.csproj --no-build -c Release --verbosity normal
 
       - name: Build API container image
         run: docker build --pull --tag ayshort:ci .

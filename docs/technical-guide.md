@@ -176,9 +176,9 @@ Each feature is implemented end-to-end, respecting boundaries and keeping change
 
 Integration tests run against a real PostgreSQL database instance separate from the dev database to avoid polluting local data.
 
-1. Start the dedicated test database (defined as `postgres-test` in `docker-compose.yml`):
+1. Start the dedicated test database and Redis from `docker-compose.yml`:
 	```powershell
-	docker compose up -d postgres-test
+	docker compose up -d --wait postgres-test redis
 	```
 2. Create (if not already) a database whose name includes `_test` (example: `ayshort_test`). The guard requires `_test` in the name to prevent accidental prod/dev usage.
 3. Set the `TEST_DB_CONNECTION` environment variable (the test harness maps this to the runtime `ConnectionStrings:Default`). Example:
@@ -198,29 +198,12 @@ Notes:
 
 ### CI (GitHub Actions) Setup
 
-The workflow spins up a disposable Postgres service and sets `TEST_DB_CONNECTION`
-automatically. The service configuration below is illustrative; the current
-[workflow](../.github/workflows/ci.yml) is authoritative. It runs on pull requests
-and pushes to `main`; the default branch is `master`, so pushes to `master` are
-not covered by that filter. Frontend commands are not currently CI steps.
-
-```yaml
-services:
-  postgres-test:
-    image: postgres:16
-    ports:
-      - 5433:5432
-    env:
-      POSTGRES_USER: test
-      POSTGRES_PASSWORD: test
-      POSTGRES_DB: ayshort_test
-
-env:
-  TEST_DB_CONNECTION: Host=localhost;Port=5433;Database=ayshort_test;User Id=test;Password=test;Include Error Detail=true
-```
-
-The actual workflow includes a `pg_isready` loop before test execution. Tests are
-split so unit tests run first (fast feedback), followed by integration tests.
+The [workflow](../.github/workflows/ci.yml) runs on pull requests and pushes to
+`main`. The default branch is `master`, so pushes to `master` are outside that
+push filter. The backend job starts disposable PostgreSQL and Redis services.
+After the Release build, it runs `tests/Unit/UnitTests.csproj` and then
+`tests/Integration/IntegrationTests.csproj` directly, so test names do not affect
+discovery. The separate frontend job runs the checks below.
 
 ### Frontend checks
 
