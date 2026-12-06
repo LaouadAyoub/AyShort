@@ -1,4 +1,4 @@
-import { CopyLinkButton } from '../../components/CopyLinkButton'
+import { CopyButton } from '../../components/CopyButton'
 
 type ShortLinkResultProps = {
   shortUrl: string
@@ -13,7 +13,7 @@ export function ShortLinkResult({ shortUrl, code }: ShortLinkResultProps) {
         {shortUrl}
       </a>
       <div className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-1">
-        <CopyLinkButton shortUrl={shortUrl} />
+        <CopyButton value={shortUrl} label="Copy link" item="short link" />
         <a
           className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           href={`/stats?code=${encodeURIComponent(code)}`}

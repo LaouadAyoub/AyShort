@@ -4,11 +4,14 @@ import { createShortLink, LinkApiError } from './api/links'
 import type { CreateShortUrlResult } from './api/links'
 import { ShortLinkResult } from './features/create-link/ShortLinkResult'
 import { LinkStatisticsPage } from './features/link-stats/LinkStatisticsPage'
+import { McpIntegrationPage } from './features/mcp-integration/McpIntegrationPage'
 
 const projectReadmeUrl = 'https://github.com/LaouadAyoub/AyShort#readme'
 
 function App() {
-  const isStatsPage = window.location.pathname.replace(/\/$/, '') === '/stats'
+  const path = window.location.pathname.replace(/\/$/, '')
+  const isStatsPage = path === '/stats'
+  const isMcpPage = path === '/mcp-integration'
   const navLink = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[current=page]:bg-surface aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:underline-offset-4'
 
   return (
@@ -18,11 +21,14 @@ function App() {
           AyShort<span aria-hidden="true" className="text-focus">.</span>
         </a>
         <nav className="flex flex-wrap gap-1" aria-label="Main">
-          <a className={navLink} href="/" aria-current={!isStatsPage ? 'page' : undefined}>Shorten</a>
+          <a className={navLink} href="/" aria-current={!isStatsPage && !isMcpPage ? 'page' : undefined}>Shorten</a>
           <a className={navLink} href="/stats" aria-current={isStatsPage ? 'page' : undefined}>Link statistics</a>
+          <a className={navLink} href="/mcp-integration" aria-current={isMcpPage ? 'page' : undefined}>MCP integration</a>
         </nav>
       </header>
-      {isStatsPage ? <LinkStatisticsPage /> : <CreateLinkPage />}
+      {isStatsPage && <LinkStatisticsPage />}
+      {isMcpPage && <McpIntegrationPage />}
+      {!isStatsPage && !isMcpPage && <CreateLinkPage />}
     </>
   )
 }
@@ -109,15 +115,23 @@ function CreateLinkPage() {
           It brings together this web page, a service that saves short links and sends
           visitors to the original page, and tests that check those steps.
         </p>
-        <a
-          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
-          href={projectReadmeUrl}
-        >
-          <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.043-1.61-4.043-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.334-5.466-5.931 0-1.31.469-2.38 1.236-3.22-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23a11.5 11.5 0 0 1 3.003-.403c1.02.005 2.047.138 3.006.403 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.873.118 3.176.77.84 1.235 1.911 1.235 3.22 0 4.609-2.804 5.628-5.475 5.922.43.372.823 1.102.823 2.222 0 1.606-.015 2.898-.015 3.293 0 .322.216.694.825.576C20.565 22.092 24 17.6 24 12.297c0-6.627-5.373-12-12-12" />
-          </svg>
-          View source and documentation
-        </a>
+        <div className="mt-2 flex flex-wrap items-center gap-x-6">
+          <a
+            className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+            href="/mcp-integration"
+          >
+            See AyShort in ChatGPT
+          </a>
+          <a
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+            href={projectReadmeUrl}
+          >
+            <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.043-1.61-4.043-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.334-5.466-5.931 0-1.31.469-2.38 1.236-3.22-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23a11.5 11.5 0 0 1 3.003-.403c1.02.005 2.047.138 3.006.403 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.873.118 3.176.77.84 1.235 1.911 1.235 3.22 0 4.609-2.804 5.628-5.475 5.922.43.372.823 1.102.823 2.222 0 1.606-.015 2.898-.015 3.293 0 .322.216.694.825.576C20.565 22.092 24 17.6 24 12.297c0-6.627-5.373-12-12-12" />
+            </svg>
+            View source and documentation
+          </a>
+        </div>
       </section>
     </main>
   )
