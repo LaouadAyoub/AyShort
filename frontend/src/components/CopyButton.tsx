@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export function CopyLinkButton({ shortUrl }: { shortUrl: string }) {
+export function CopyButton({ value, label, item }: { value: string, label: string, item: string }) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle')
 
   async function handleCopy() {
@@ -11,7 +11,7 @@ export function CopyLinkButton({ shortUrl }: { shortUrl: string }) {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard unavailable')
       }
-      await navigator.clipboard.writeText(shortUrl)
+      await navigator.clipboard.writeText(value)
       setCopyStatus('copied')
     } catch {
       setCopyStatus('error')
@@ -36,11 +36,11 @@ export function CopyLinkButton({ shortUrl }: { shortUrl: string }) {
             </>
           )}
         </svg>
-        {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied!' : 'Copy link'}
+        {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied!' : label}
       </button>
       <p className={copyStatus === 'error' ? 'mt-2 text-sm' : 'sr-only'} role="status">
-        {copyStatus === 'copied' && 'Short link copied to clipboard.'}
-        {copyStatus === 'error' && 'Could not copy the link. Select the URL above and copy it manually, or try again.'}
+        {copyStatus === 'copied' && `Copied the ${item} to the clipboard.`}
+        {copyStatus === 'error' && `Could not copy the ${item}. Select and copy the text manually, or try again.`}
       </p>
     </div>
   )

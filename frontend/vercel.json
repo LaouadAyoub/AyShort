@@ -8,6 +8,10 @@
     {
       "source": "/stats",
       "destination": "/index.html"
+    },
+    {
+      "source": "/mcp-integration",
+      "destination": "/index.html"
     }
   ]
 }

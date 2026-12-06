@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getLinkStatistics, LinkApiError } from '../../api/links'
 import type { LinkStatistics } from '../../api/links'
-import { CopyLinkButton } from '../../components/CopyLinkButton'
+import { CopyButton } from '../../components/CopyButton'
 import { parseShortLinkCode } from './parseShortLinkCode'
 
 type LookupResult = { stats: LinkStatistics } | { error: LinkApiError }
@@ -148,7 +148,7 @@ function StatisticsResult({ code, stats }: { code: string, stats: LinkStatistics
               >
                 <span>{exampleUrl}<span className="sr-only"> (opens in a new tab)</span></span>
               </a>
-              <CopyLinkButton shortUrl={exampleUrl} />
+              <CopyButton value={exampleUrl} label="Copy link" item="short link" />
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted">Open the link, then select Refresh statistics to see the updated count.</p>
           </div>
