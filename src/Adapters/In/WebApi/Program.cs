@@ -9,6 +9,7 @@ using Adapters.Out.Persistence.Sql;
 using Adapters.Out.Time;
 using Adapters.Out.Codes;
 using Adapters.Out.Cache.Redis;
+using Adapters.In.WebApi.Mcp;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 
@@ -65,6 +66,7 @@ else
 builder.Services.AddScoped<ICreateShortUrl, CreateShortUrlService>();
 builder.Services.AddScoped<IResolveShortUrl, ResolveShortUrlService>();
 builder.Services.AddScoped<IGetStats, GetStatsService>();
+var hostedMcp = HostedMcp.Configure(builder);
 
 var app = builder.Build();
 
@@ -77,6 +79,8 @@ using (var scope = app.Services.CreateScope())
 
 app.UseSwagger();
 app.UseSwaggerUI();
+if (hostedMcp)
+    HostedMcp.Map(app);
 
 // Slice 6: Observability & Resilience
 // Health Endpoints: /health/live (liveness) and /health/ready (readiness)
@@ -239,6 +243,9 @@ app.Use(async (ctx, next) =>
 
 app.MapPost("/links", async (ICreateShortUrl useCase, CreateShortUrlRequest req, CancellationToken ct) =>
 {
+    if (hostedMcp && string.Equals(req.Alias, HostedMcp.RouteCode, StringComparison.OrdinalIgnoreCase))
+        throw new ConflictException("The short code 'mcp' is reserved for the MCP endpoint.");
+
     var result = await useCase.ExecuteAsync(req, ct);
     return Results.Created($"/links/{result.Code}", result);
 })
