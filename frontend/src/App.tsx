@@ -7,6 +7,7 @@ import { LinkStatisticsPage } from './features/link-stats/LinkStatisticsPage'
 import { McpIntegrationPage } from './features/mcp-integration/McpIntegrationPage'
 
 const projectReadmeUrl = 'https://github.com/LaouadAyoub/AyShort#readme'
+const profileLink = 'inline-flex min-h-8 items-center rounded-sm text-sm text-primary underline decoration-primary/45 underline-offset-3 hover:text-primary-hover hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 function App() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -131,6 +132,23 @@ function CreateLinkPage() {
             </svg>
             View source and documentation
           </a>
+        </div>
+        <div className="mt-5 flex max-w-sm items-center gap-4 rounded-xl border border-border/40 bg-surface p-4 sm:gap-5 sm:p-5">
+          <img
+            src="/ayoub-laouad.png"
+            alt="Portrait of Ayoub Laouad"
+            width="420"
+            height="475"
+            loading="lazy"
+            className="size-20 shrink-0 rounded-lg object-cover object-[center_25%] sm:size-24"
+          />
+          <div className="min-w-0">
+            <h3 className="leading-6"><span className="text-muted">Built by</span> Ayoub Laouad</h3>
+            <div className="flex flex-wrap gap-x-4">
+              <a className={profileLink} href="https://www.linkedin.com/in/laouad-ayoub/">LinkedIn</a>
+              <a className={profileLink} href="https://github.com/LaouadAyoub">GitHub</a>
+            </div>
+          </div>
         </div>
       </section>
     </main>
