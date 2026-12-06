@@ -15,6 +15,26 @@ Consult the [AyShort MCP specification](https://app.notion.com/p/42274d05d2f1814
 when scoping a new tool or revisiting hosting and access decisions. Use this
 guide and the current code for implemented behavior and local verification.
 
+## Hosted read-only demo
+
+The Web API can also host Streamable HTTP on `/mcp` in its existing process.
+That endpoint is disabled until `Mcp__PublicStatsCode` is configured. The
+standalone local host still offers both tools. The shared Web API host only
+registers `get_link_stats` and reads the stats use case directly.
+
+Set `Mcp__PublicStatsCode=ayshort-demo` only where that link is intended to be
+public. This demo uses no sign-in. It serves only the configured code, rejects
+other codes, and limits `/mcp` to 60 requests per minute per process. Requests
+without an Origin header are supported for server clients. If an Origin is sent,
+it must be `https://chatgpt.com`. The shared host does not expose link creation
+through MCP.
+
+In an eligible ChatGPT workspace, add the deployed HTTPS `/mcp` URL as a
+custom MCP server and select **No authentication**. Ask for the statistics of
+`ayshort-demo` and compare the result with `GET /links/ayshort-demo/stats`.
+See the [OpenAI connection guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+and the [Render deployment checklist](deployment.md#hosted-mcp-demo).
+
 ## Phase 0 findings
 
 - `AyShort.sln` targets .NET 10. `Core` contains domain rules, use cases and
@@ -24,8 +44,8 @@ guide and the current code for implemented behavior and local verification.
 - The API requires PostgreSQL and applies migrations at startup. Redis is
   optional when `Redis:Connection` is empty; the checked-in configuration enables it.
   Connection-string placeholders must be overridden for local execution.
-- There is no authentication/authorization middleware on the current endpoints.
-  Keep the MCP demo local. Remote writes/analytics require a separate security review.
+- The standalone host is for local use. Remote writes and private analytics
+  require a separate access decision.
 - CI restores, builds and tests with .NET 10 and a dedicated PostgreSQL test
   database. Adding the project to the solution includes it in the existing build.
 

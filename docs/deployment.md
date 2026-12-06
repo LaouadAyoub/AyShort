@@ -70,6 +70,25 @@ creation on 2 November 2026 while signups were paused. See the providers' curren
 [status](https://status.railway.com/), [pricing](https://render.com/pricing), and
 [free-tier limits](https://render.com/docs/free) before changing the setup.
 
+## Hosted MCP demo
+
+Use the existing Render Web Service and its current Dockerfile. It starts
+`WebApi.dll`, which can serve REST and MCP in the same process.
+
+1. Before enabling `/mcp`, confirm `GET /links/ayshort-demo/stats` returns 200
+   and that no existing short code matches `mcp` in any casing. The hosted
+   endpoint reserves that path, and REST creation returns 409 for that alias
+   while the endpoint is enabled.
+2. Set `Mcp__PublicStatsCode=ayshort-demo` on that service and deploy. Leave it
+   unset to keep MCP disabled. The endpoint exposes only the configured public
+   link's statistics and uses no authentication for that demo.
+3. Use MCP Inspector against `https://ayshort.cc/mcp` to discover and call
+   `get_link_stats`. Compare the result with the REST stats endpoint. Repeat the
+   lookup and check that `clicks` and `lastAccess` are unchanged.
+4. Follow the [ChatGPT connection steps](mcp.md#hosted-read-only-demo). Then
+   smoke-check REST creation, redirection and statistics through the public host.
+   Remove `Mcp__PublicStatsCode` and redeploy to disable the MCP endpoint.
+
 ## Frontend connection
 
 The frontend calls `/api/links`. Vite's proxy is development-only.
