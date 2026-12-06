@@ -133,7 +133,7 @@ function CreateLinkPage() {
             View source and documentation
           </a>
         </div>
-        <div className="mt-5 flex max-w-sm items-center gap-4 rounded-xl border border-border/40 bg-surface p-4 sm:gap-5 sm:p-5">
+        <div className="mt-5 flex max-w-sm items-center gap-4 rounded-xl border border-border/40 bg-surface p-4 sm:max-w-[26rem] sm:gap-5 sm:p-5">
           <img
             src="/ayoub-laouad.png"
             alt="Portrait of Ayoub Laouad"
@@ -147,6 +147,11 @@ function CreateLinkPage() {
             <div className="flex flex-wrap gap-x-4">
               <a className={profileLink} href="https://www.linkedin.com/in/laouad-ayoub/">LinkedIn</a>
               <a className={profileLink} href="https://github.com/LaouadAyoub">GitHub</a>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <span className="text-sm text-muted">CV (PDF)</span>
+              <a className={profileLink} href="/cv-ayoub-laouad-en.pdf" download="CV-Ayoub-Laouad-EN.pdf" aria-label="Download English CV (PDF)">English</a>
+              <a className={profileLink} href="/cv-ayoub-laouad-fr.pdf" download="CV-Ayoub-Laouad-FR.pdf" lang="fr" aria-label="Télécharger le CV en français (PDF)">Français</a>
             </div>
           </div>
         </div>
